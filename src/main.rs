@@ -1,5 +1,8 @@
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
+use std::net::SocketAddr;
+use std::time::Duration;
+use tokio::time::timeout;
 
 
 #[tokio::main]
@@ -13,7 +16,7 @@ async fn main()
         println!("connected: {}", addr);
 
         tokio::spawn(async move {
-            match handle(socket).await {
+            match handle(socket, addr).await {
                 Ok(()) => println!("disconnected: {}", addr),
                 Err(e) => println!("{} error: {}", addr, e),
             }
@@ -21,11 +24,18 @@ async fn main()
     }
 }
 
-async fn handle(mut socket: TcpStream) -> std::io::Result<()>
+async fn handle(mut socket: TcpStream, addr: SocketAddr) -> std::io::Result<()>
 {
     let mut buf = [0u8; 1024];
     loop {
-        let n = socket.read(&mut buf).await?;
+        let n = match timeout(Duration::from_secs(10), socket.read(&mut buf)).await {
+            Ok(read_result) => read_result?,
+            Err(_) => {
+                println!("{} idle timeout", addr);
+                return Ok(());
+            }
+        };
+        
         if n == 0 {
             return Ok(());
         }
