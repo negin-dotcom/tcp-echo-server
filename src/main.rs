@@ -1,0 +1,34 @@
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+
+
+#[tokio::main]
+async fn main()
+{
+    // Bind on `127.0.0.1:8080`
+    let listener = TcpListener::bind("127.0.0.1:8080").await.unwrap();
+
+    loop {
+        let (socket, addr) = listener.accept().await.unwrap();
+        println!("connected: {}", addr);
+
+        tokio::spawn(async move {
+            match handle(socket).await {
+                Ok(()) => println!("disconnected: {}", addr),
+                Err(e) => println!("{} error: {}", addr, e),
+            }
+        });
+    }
+}
+
+async fn handle(mut socket: TcpStream) -> std::io::Result<()>
+{
+    let mut buf = [0u8; 1024];
+    loop {
+        let n = socket.read(&mut buf).await?;
+        if n == 0 {
+            return Ok(());
+        }
+        socket.write_all(&buf[..n]).await?;
+    }
+}
